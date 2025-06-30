@@ -262,8 +262,8 @@ function export_plantdata_to_xslx(river::Union{String, Symbol}, scenarios::Vecto
 end
 
 function printbasicresults(params, results; type, power, e, recalculate=false)
-    @unpack rivermodel, Power_production = results
-    @unpack PLANT, realplants, spot_price = params
+    @unpack rivermodel, Power_production, Added_discharge_flow, Added_discharge_capacity = results
+    @unpack PLANT, PPLANT, realplants, spot_price = params
 
     println("Profit (Million SEK): ", round(objective_value(rivermodel), digits=2))
     try
@@ -275,6 +275,11 @@ function printbasicresults(params, results; type, power, e, recalculate=false)
 
     captured_price = round(objective_value(rivermodel)*1e6/sum(value.(Power_production)), digits = 2)
     println("Captured price (SEK/MWh): ", captured_price)
+
+    for p in PPLANT
+        println("$p : ", value.(Added_discharge_capacity)[p])
+    end 
+
     if recalculate
         _, powerproduction, profit, _, _ = recalculate_variables(params, results; type, power, e)
         println("Recalculated Profit (Million SEK): ", round(profit, digits=2))

@@ -1,3 +1,6 @@
+
+import Pkg
+Pkg.activate("C:/Users/tussa/.julia/environments/exjobb")
 using JuMP, Gurobi, Ipopt, AxisArrays, UnPack, FileIO, Statistics,
       StatsPlots, Plots.PlotMeasures, Dates, FilePathsBase, CategoricalArrays
 using Plots: plot, plot!
@@ -237,3 +240,6 @@ function setsolver(model, objective, solver)
         @error "No solver named $solver."
     end
 end
+
+
+runmodel(:Skellefteälven, "2016-01-01T08", "2016-01-30T08", "Profit", "Linear", "Dagens miljövillkor", save_variables=false, silent=true)

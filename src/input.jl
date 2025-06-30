@@ -5,6 +5,13 @@ import Polynomials: Polynomials, Polynomial, roots, coeffs, derivative
 
 export read_inputdata, estimate_effictive_discharge
 
+struct PlantMeans
+        name::Symbol 
+        meandischarge::Float64 
+        maxdischarge::Float64
+        meaneta::Float64
+end 
+
 function network_connections(river)
 
     plants = PLANTINFO[river]
@@ -102,6 +109,15 @@ function read_inputdata(river, start_dt, end_dt, objective, model, scenario; env
     dens = 998 # kg/m3
     WtoMW = 1/1e6
 
+    PLANT_MEANS = Dict()
+
+    for p in PPLANT
+        nr_turbines = length(TURBINE[p])
+        max_d = sum(turbineinfo[p,j].maxdischarge for j in TURBINE[p])/nr_turbines
+        mean_d = sum(turbineinfo[p,j].meandischarge for j in TURBINE[p])/nr_turbines
+        mean_eta = sum(turbineinfo[p,j].meaneta for j in TURBINE[p])/nr_turbines
+        PLANT_MEANS[p] = PlantMeans(p, mean_d, max_d, mean_eta)        
+    end
 
     discharge_upstream, downstream, discharge_downstream, passage_downstream,
     drybed_downstream, utskov_downstream, discharge_recievers = network_connections(river)
@@ -282,7 +298,7 @@ function read_inputdata(river, start_dt, end_dt, objective, model, scenario; env
     ##### Setting max and min head in the model #####
     maxhead = Dict{Symbol, Float64}(p => (max_level[date_TIME[1], p, :forebay] - min_level[date_TIME[1], p, :tail]) for p in PPLANT) #m.a.s
     minhead = Dict{Symbol, Float64}(p => (min_level[date_TIME[1], p, :forebay] - max_level[date_TIME[1], p, :tail]) for p in PPLANT) #m.a.s
-
+    tail_level = Dict{Symbol, Float64}(p => ((max_level[date_TIME[1], p, :tail] + min_level[date_TIME[1], p, :tail])/2) for p in PPLANT) 
     #--------------------------------------------------------------------------------------------
 
     ##### Print out control values #####
@@ -500,7 +516,7 @@ function read_inputdata(river, start_dt, end_dt, objective, model, scenario; env
             k_firstseg, end_rampseg, end_zeroseg, end_zeroseg_poly, end_origoseg,
             k_segcoeff, m_segcoeff, k_segcoeff_origo, m_segcoeff_origo, ed_coeff,
             maxhead, minhead, reservoir_start, reservoir_end, reservoir_area,
-            tailrace_per_dischargelags, tailrace_per_downstreamforebay, tailrace_constant)
+            tailrace_per_dischargelags, tailrace_per_downstreamforebay, tailrace_constant, tail_level, PLANT_MEANS)
 end
 
 
