@@ -1,4 +1,4 @@
-function buildmodel(params, start_datetime, end_datetime, objective; type, power, e)
+function buildmodel(params, add_capacity, max_add_discharge, start_datetime, end_datetime, objective; type, power, e)
     println("\nBuilding model...")
     println("Start date & time = ", start_datetime)
     println("End date & time = ", end_datetime)
@@ -21,8 +21,6 @@ function buildmodel(params, start_datetime, end_datetime, objective; type, power
     println("type = ", type)
 
     rivermodel = Model()
-
-    add_capacity = false 
     
     @variables rivermodel begin
         Profit                                                                    # unbounded, it's the objective                                                    # million SEK
@@ -57,7 +55,7 @@ function buildmodel(params, start_datetime, end_datetime, objective; type, power
     end 
 
     @constraints rivermodel begin
-        sum(Added_discharge_capacity[p] for p in PPLANT) <= 1000
+        sum(Added_discharge_capacity[p] for p in PPLANT) <= max_add_discharge
         
         Added_discharge_flow_limit[t in date_TIME, p in PPLANT], 
             Added_discharge_flow[t, p] <= Added_discharge_capacity[p]  
@@ -207,7 +205,7 @@ function buildmodel(params, start_datetime, end_datetime, objective; type, power
     end
 
     return (; rivermodel, Profit, Load_diff, Power_production, Reservoir_content, Forebay_level, Head, 
-              Discharge, Eff_discharge, Passage_flow, Drybed_flow, Utskov_flow, Total_flow, Added_discharge_capacity, Added_discharge_flow)
+              Discharge, Eff_discharge, Passage_flow, Drybed_flow, Utskov_flow, Total_flow, Added_discharge_capacity, Added_discharge_flow, Power_production_added)
 end
 
 

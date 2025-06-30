@@ -1,6 +1,6 @@
 using StatsBase, XLSX
 
-function savevariables(river, params, start_datetime, end_datetime, obj, model, scenario, results, solvetime)
+function savevariables(river, params, max_add_discharge, start_datetime, end_datetime, obj, model, scenario, results, solvetime)
     println("\nSaving variables to JLD2 archive...")
 
     folder = "$DATAFOLDER/$river/scenarios/$scenario/results"
@@ -10,7 +10,10 @@ function savevariables(river, params, start_datetime, end_datetime, obj, model, 
     end
 
     power_production = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Power_production).data)
+    power_production_added = value.(results.Power_production_added).data
     discharge = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Discharge).data)
+    added_discharge_capacity = value.(results.Added_discharge_capacity).data
+    added_discharge_flow = value.(results.Added_discharge_flow).data
     passage_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Passage_flow).data)
     drybed_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Drybed_flow).data)
     utskov_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Utskov_flow).data)
@@ -19,17 +22,20 @@ function savevariables(river, params, start_datetime, end_datetime, obj, model, 
 
     vars = (
         profit = value(results.Profit),
-        load_diff = value(results.Load_diff),
+        #load_diff = value(results.Load_diff),
         power_production = power_production,
-        reservoir_content = value.(results.Reservoir_content).data,
-        t_level = value.(results.Tail_level).data,
-        f_level = value.(results.Forebay_level).data,
+        #reservoir_content = value.(results.Reservoir_content).data,
+        #t_level = value.(results.Tail_level).data,
+        #f_level = value.(results.Forebay_level).data,
         #head = value.(results.Head).data,
         discharge = discharge,
-        passage_flow = passage_flow,
-        drybed_flow = drybed_flow,
-        utskov_flow = utskov_flow,
-        total_flow = total_flow,
+        #passage_flow = passage_flow,
+        #drybed_flow = drybed_flow,
+        #utskov_flow = utskov_flow,
+        #total_flow = total_flow,
+        added_discharge_capacity = added_discharge_capacity, 
+        added_discharge_flow = added_discharge_flow, 
+        power_production_added = power_production_added, 
         solve_t = solvetime)
 
     data = (
@@ -38,18 +44,18 @@ function savevariables(river, params, start_datetime, end_datetime, obj, model, 
         RES = params.RES,
         TURBINE = params.TURBINE,
         date_TIME = date_TIME,
-        discharge_recievers = params.discharge_recievers,
-        downstream = params.downstream,
-        discharge_downstream = params.discharge_downstream,
-        passage_downstream = params.passage_downstream,
-        drybed_downstream = params.drybed_downstream,
-        utskov_downstream = params.utskov_downstream,
-        discharge_upstream = params.discharge_upstream,
+        #discharge_recievers = params.discharge_recievers,
+        #downstream = params.downstream,
+        #discharge_downstream = params.discharge_downstream,
+        #passage_downstream = params.passage_downstream,
+        #drybed_downstream = params.drybed_downstream,
+        #utskov_downstream = params.utskov_downstream,
+        #discharge_upstream = params.discharge_upstream,
         spot_price = params.spot_price,
     )
 
     println("...saving jld2 file")
-    jldsave("$folder/$(start_datetime) to $(end_datetime) $obj $model $scenario.jld2"; vars..., data..., compress=true)
+    jldsave("$folder/$(start_datetime) to $(end_datetime) $obj $model $scenario, Added: $max_add_discharge.jld2"; vars..., data..., compress=true)
 
     power_data = value.(results.Power_production).data
     t_h_p = Vector{Float64}(undef, length(params.date_TIME))
@@ -67,7 +73,7 @@ function savevariables(river, params, start_datetime, end_datetime, obj, model, 
 
     prod_df = DataFrame(total_hourly_production = t_h_p, date_TIME = params.date_TIME)
     println("...saving Excel files")
-    XLSX.openxlsx("$folder/Hela älven - $(start_datetime) to $(end_datetime) $obj $model $scenario - Produktion och intäkt.xlsx", mode="w") do xf
+    XLSX.openxlsx("$folder/Hela älven - $(start_datetime) to $(end_datetime) $obj $model $scenario, Added: $max_add_discharge - Produktion och intäkt.xlsx", mode="w") do xf
         sheet = xf[1]
         XLSX.rename!(sheet, "Produktion")
 
@@ -279,6 +285,8 @@ function printbasicresults(params, results; type, power, e, recalculate=false)
     for p in PPLANT
         println("$p : ", value.(Added_discharge_capacity)[p])
     end 
+
+    println("Total added discharge capacity: ", sum(value.(Added_discharge_capacity)))
 
     if recalculate
         _, powerproduction, profit, _, _ = recalculate_variables(params, results; type, power, e)
