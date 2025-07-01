@@ -55,7 +55,7 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
     )
 
     println("...saving jld2 file")
-    jldsave("$folder/$(start_datetime) to $(end_datetime) $obj $model $scenario, Added: $max_add_discharge.jld2"; vars..., data..., compress=true)
+    jldsave("$folder/$(start_datetime) to $(end_datetime) $obj $model $scenario, Added: $(max_add_discharge).jld2"; vars..., data..., compress=true)
 
     power_data = value.(results.Power_production).data
     t_h_p = Vector{Float64}(undef, length(params.date_TIME))
@@ -73,7 +73,7 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
 
     prod_df = DataFrame(total_hourly_production = t_h_p, date_TIME = params.date_TIME)
     println("...saving Excel files")
-    XLSX.openxlsx("$folder/Hela älven - $(start_datetime) to $(end_datetime) $obj $model $scenario, Added: $max_add_discharge - Produktion och intäkt.xlsx", mode="w") do xf
+    XLSX.openxlsx("$folder/Hela älven - $(start_datetime) to $(end_datetime) $obj $model $scenario, Added: $(max_add_discharge) - Produktion och intäkt.xlsx", mode="w") do xf
         sheet = xf[1]
         XLSX.rename!(sheet, "Produktion")
 
