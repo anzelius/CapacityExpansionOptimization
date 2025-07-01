@@ -163,7 +163,7 @@ function runmodel(river::Symbol, start_datetime::String, end_datetime::String, o
     end
 
     println("\n\nBuilding second model (because modifying JuMP models is super slow)...")
-    @time results2 = buildmodel(params, start_datetime, end_datetime, objective; run2args...)
+    @time results2 = buildmodel(params, add_capacity, max_add_discharge, start_datetime, end_datetime, objective; run2args...)
     rivermodel2 = results2.rivermodel
 
     println("\nSetting variable start values to LP result...")
@@ -249,9 +249,9 @@ end
 
 
 for river in rivers 
-    for model_type in ["Linear", "NonLinear"]
+    for model_type in ["NonLinear", "Linear"]
         for capacity_settings in [true, false]
-            if capacity_settings
+            if capacity_settings 
                 for add_discharge in [500, 1000, 1500] 
                     runmodel(river, "2016-01-01T08", "2016-12-31T08", "Profit", model_type, 
                     "Dagens miljövillkor", save_variables=true, silent=true, add_capacity=capacity_settings, max_add_discharge=add_discharge)
