@@ -1,7 +1,7 @@
 import Pkg
 Pkg.activate("C:/Users/tussa/.julia/environments/exjobb")
 using JLD2
-using CSV, DataFrames
+using CSV, DataFrames, Dates
 
 function read_results_one_river(path, filename)
     profit,                     # Float64
@@ -31,20 +31,20 @@ function create_csv(path, filename)
     river = split(path, '/')[1]
     _, _, _, _, model, _, _, added = split(filename, ' ')
 
-    new_data = DataFrame(plant = [], increased_discharge = [], increased_power = [], increased_profit = [])
+    new_data = DataFrame(plant = [], increased_discharge = [], max_power = [], profit = [])
 
     for (i, p) in enumerate(run.PPLANT)
         increased_discharge = run.added_discharge_capacity[i]
-        increased_power=maximum([run.power_production_added[t, i] for (t, _) in enumerate(run.date_TIME)])
-        profit = sum(run.power_production_added[t, i] for (t, _) in enumerate(run.date_TIME))         
+        max_power=maximum([run.power_production_added[t, i]+sum(run.power_turbines[d, p, j] for j in run.TURBINE[p]) for (t, d) in enumerate(run.date_TIME)])
+        profit = sum(run.power_turbines[t, p, j]*run.spot_price[DateTime(t)] for j in run.TURBINE[p] for t in run.date_TIME) /1e6 +
+                  sum(run.power_production_added[t,i]* run.spot_price[DateTime(d)] for (t, d) in enumerate(run.date_TIME)) / 1e6          
         
-        push!(new_data, (plant = String(p), increased_discharge=increased_discharge, increased_power = increased_power, increased_profit=profit))
+        push!(new_data, (plant = String(p), increased_discharge=increased_discharge, max_power = max_power, profit=profit))
     end 
-
-    CSV.write("$river $model $added - plants.csv", new_data; append=true)
-
+    
+    CSV.write("$river $model $added - plants.csv", new_data)
 end
 
 path_ = "Götaälv/scenarios/Dagens miljövillkor/results"
-filename_ = "2016-01-01T08 to 2016-12-31T08 Profit NonLinear Dagens miljövillkor 500.jld2"
+filename_ = "2016-01-01T08 to 2016-12-31T08 Profit Linear Dagens miljövillkor 500.jld2"
 create_csv(path_, filename_)
