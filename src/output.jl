@@ -10,10 +10,10 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
     end
 
     power_production = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Power_production).data)
-    power_production_added = value.(results.Power_production_added).data
+    power_production_added = max_add_discharge == 0 ? results.Power_production_added : value.(results.Power_production_added).data
     discharge = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Discharge).data)
-    added_discharge_capacity = value.(results.Added_discharge_capacity).data
-    added_discharge_flow = value.(results.Added_discharge_flow).data
+    added_discharge_capacity = max_add_discharge == 0 ? results.Added_discharge_capacity : value.(results.Added_discharge_capacity).data
+    added_discharge_flow = max_add_discharge == 0 ? results.Added_discharge_flow : value.(results.Added_discharge_flow).data
     passage_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Passage_flow).data)
     drybed_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Drybed_flow).data)
     utskov_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Utskov_flow).data)
@@ -283,10 +283,14 @@ function printbasicresults(params, results; type, power, e, recalculate=false)
     println("Captured price (SEK/MWh): ", captured_price)
 
     for p in PPLANT
-        println("$p : ", value.(Added_discharge_capacity)[p])
+        if Added_discharge_capacity isa Dict 
+            println("$p : ", Added_discharge_capacity[p])
+        else
+            println("$p : ", value.(Added_discharge_capacity)[p])
+        end 
     end 
 
-    println("Total added discharge capacity: ", sum(value.(Added_discharge_capacity)))
+    println("Total added discharge capacity: ", Added_discharge_capacity isa Dict ? sum(values(Added_discharge_capacity)) : sum(value.(Added_discharge_capacity)))
 
     if recalculate
         _, powerproduction, profit, _, _ = recalculate_variables(params, results; type, power, e)
