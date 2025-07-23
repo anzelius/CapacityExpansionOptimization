@@ -1,6 +1,6 @@
-using StatsBase, XLSX
+using StatsBase, XLSX, CSV, DataFrames 
 
-function savevariables(river, params, max_add_discharge, start_datetime, end_datetime, obj, model, scenario, results, solvetime)
+function savevariables(river, params, max_add_discharge, start_datetime, end_datetime, obj, model, scenario, results, solvetime, save_excel, save_csv)
     println("\nSaving variables to JLD2 archive...")
 
     folder = "$DATAFOLDER/$river/scenarios/$scenario/results"
@@ -10,16 +10,12 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
     end
 
     power_production = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Power_production).data)
-    power_production_added = max_add_discharge == 0 ? results.Power_production_added : value.(results.Power_production_added).data
     discharge = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Discharge).data)
-    added_discharge_capacity = max_add_discharge == 0 ? results.Added_discharge_capacity : value.(results.Added_discharge_capacity).data
-    added_discharge_flow = max_add_discharge == 0 ? results.Added_discharge_flow : value.(results.Added_discharge_flow).data
     passage_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Passage_flow).data)
     drybed_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Drybed_flow).data)
     utskov_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Utskov_flow).data)
     total_flow = Dict((string(key[1]), key[2], key[3]) => value for (key, value) in value.(results.Total_flow).data)
     date_TIME = [string(dt) for dt in params.date_TIME]
-
     vars = (
         profit = value(results.Profit),
         #load_diff = value(results.Load_diff),
@@ -33,9 +29,9 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
         #drybed_flow = drybed_flow,
         #utskov_flow = utskov_flow,
         #total_flow = total_flow,
-        added_discharge_capacity = added_discharge_capacity, 
-        added_discharge_flow = added_discharge_flow, 
-        power_production_added = power_production_added, 
+        added_discharge_capacity = value.(results.Added_discharge_capacity).data, 
+        added_discharge_flow = value.(results.Added_discharge_flow).data, 
+        power_production_added = value.(results.Power_production_added).data, 
         solve_t = solvetime)
 
     data = (
@@ -57,44 +53,67 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
     println("...saving jld2 file")
     jldsave("$folder/$(start_datetime) to $(end_datetime) $obj $model $scenario $(string(max_add_discharge)).jld2"; vars..., data..., compress=true)
 
-    power_data = value.(results.Power_production).data
-    t_h_p = Vector{Float64}(undef, length(params.date_TIME))
+    if save_excel
+        power_data = value.(results.Power_production).data
+        t_h_p = Vector{Float64}(undef, length(params.date_TIME))
 
-    for (i,t) in enumerate(params.date_TIME)
-        total = 0.0
-        for p in params.PPLANT
-            turbines = params.TURBINE[p]
-            for j in turbines
-                total += power_data[t,p,j]
+        for (i,t) in enumerate(params.date_TIME)
+            total = 0.0
+            for p in params.PPLANT
+                turbines = params.TURBINE[p]
+                for j in turbines
+                    total += power_data[t,p,j]
+                end
+            end
+            t_h_p[i] = total
+        end
+
+        prod_df = DataFrame(total_hourly_production = t_h_p, date_TIME = params.date_TIME)
+        println("...saving Excel files")
+        XLSX.openxlsx("$folder/Hela älven - $(start_datetime) to $(end_datetime) $obj $model $scenario $(string(max_add_discharge)) - Produktion och intäkt.xlsx", mode="w") do xf
+            sheet = xf[1]
+            XLSX.rename!(sheet, "Produktion")
+
+            # Headers
+            sheet["A1"] = "Datum och tid"
+            sheet["B1"] = "Totalt (MWh)"
+
+            for i in 1:length(params.date_TIME)
+                sheet["A$(i+1)"] = prod_df.date_TIME[i]
+                sheet["B$(i+1)"] = prod_df.total_hourly_production[i]
+            end
+
+            sheet2 = XLSX.addsheet!(xf, "Intäkt")
+            sheet2["A1"] = "Intäkt (MSEK)"
+            sheet2["A2"] = vars.profit
+
+            if obj == "Load"
+                sheet3 = XLSX.addsheet!(xf, "Avvikelse")
+                sheet3["A1"] = "Medel avvikelse (MWh/h)"
+                sheet3["A2"] = sqrt(vars.load_diff)
             end
         end
-        t_h_p[i] = total
-    end
+    end 
 
-    prod_df = DataFrame(total_hourly_production = t_h_p, date_TIME = params.date_TIME)
-    println("...saving Excel files")
-    XLSX.openxlsx("$folder/Hela älven - $(start_datetime) to $(end_datetime) $obj $model $scenario $(string(max_add_discharge)) - Produktion och intäkt.xlsx", mode="w") do xf
-        sheet = xf[1]
-        XLSX.rename!(sheet, "Produktion")
+    if save_csv
+        println("...saving CSV file") 
+        new_data = DataFrame(plant = [], increased_discharge = [], max_power = [], profit = [], hourly_power=[])
 
-        # Headers
-        sheet["A1"] = "Datum och tid"
-        sheet["B1"] = "Totalt (MWh)"
+        added_discharge_capacity, power_production_added = (Dict() for _ in 1:2)
+        [added_discharge_capacity[p] = vars.added_discharge_capacity[ip] for (ip,p) in enumerate(data.PPLANT)]
+        [power_production_added[t,p] = vars.power_production_added[it, ip] for (it,t) in enumerate(data.date_TIME), (ip,p) in enumerate(data.PPLANT)]
 
-        for i in 1:length(params.date_TIME)
-            sheet["A$(i+1)"] = prod_df.date_TIME[i]
-            sheet["B$(i+1)"] = prod_df.total_hourly_production[i]
-        end
-
-        sheet2 = XLSX.addsheet!(xf, "Intäkt")
-        sheet2["A1"] = "Intäkt (MSEK)"
-        sheet2["A2"] = vars.profit
-
-        if obj == "Load"
-            sheet3 = XLSX.addsheet!(xf, "Avvikelse")
-            sheet3["A1"] = "Medel avvikelse (MWh/h)"
-            sheet3["A2"] = sqrt(vars.load_diff)
-        end
+        for p in data.PPLANT
+            increased_discharge = added_discharge_capacity[p]
+            hourly_power = [power_production_added[d, p]+sum(vars.power_production[d, p, j] for j in data.TURBINE[p]) for d in data.date_TIME]
+            max_power=maximum(hourly_power)
+            profit = sum(vars.power_production[t, p, j]*data.spot_price[DateTime(t)] for j in data.TURBINE[p] for t in data.date_TIME) /1e6 +
+                    sum(power_production_added[t, p]*data.spot_price[DateTime(t)] for t in data.date_TIME) / 1e6            
+            
+            push!(new_data, (plant = String(p), increased_discharge=increased_discharge, max_power = max_power, profit=profit, hourly_power=hourly_power[0]))
+        end 
+        
+        CSV.write("$folder/$river $model $max_add_discharge $start_datetime $end_datetime $obj $scenario.csv", new_data)
     end
 
     println("Results saved to $folder")

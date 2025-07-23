@@ -1,6 +1,6 @@
 
 import Pkg
-Pkg.activate("C:/Users/tussa/.julia/environments/exjobb")
+Pkg.activate("C:/Users/TussAnzelius/.julia/environments/exjobb")
 using JuMP, Gurobi, Ipopt, AxisArrays, UnPack, FileIO, Statistics,
       StatsPlots, Plots.PlotMeasures, Dates, FilePathsBase, CategoricalArrays
 using Plots: plot, plot!
@@ -121,12 +121,9 @@ modelversions = Dict(
 # scenario = ["Inga miljövillkor", "Dagens miljövillkor", "X miljövillkor", "Y miljövillkor", "Z miljövillkor"]
 
 function runmodel(river::Symbol, start_datetime::String, end_datetime::String, objective::String, model::String, 
-    scenario::String; recalc::NamedTuple=(;), save_variables=true, silent=true,  
-    add_capacity::Bool, max_add_discharge::Int64) 
+    scenario::String; recalc::NamedTuple=(;), save_variables=true, silent=true, max_add_discharge=0, save_excel=false, save_csv=false)  
 
-    if !add_capacity
-        max_add_discharge = 0 
-    end 
+    add_capacity = max_add_discharge > 0 ? true : false
 
     type=modelversions[model].main.type
     power=modelversions[model].main.power
@@ -155,7 +152,7 @@ function runmodel(river::Symbol, start_datetime::String, end_datetime::String, o
     println("\nSolve status: $status")
 
     printbasicresults(params, results; recalcargs..., recalculate=true)
-    save_variables && model == "Linear" && savevariables(river, params, max_add_discharge, start_datetime, end_datetime, objective, "Linear", scenario, results, solve_time(rivermodel))
+    save_variables && model == "Linear" && savevariables(river, params, max_add_discharge, start_datetime, end_datetime, objective, "Linear", scenario, results, solve_time(rivermodel), save_excel, save_csv)
     # funkar inte.. && (status == MOI.OPTIMAL || status == "LOCALLY_SOLVED")
 
     if type == :LP || isempty(start)
@@ -183,7 +180,7 @@ function runmodel(river::Symbol, start_datetime::String, end_datetime::String, o
     println("\nSolve status: $status")
 
     printbasicresults(params, results2; run2args..., recalculate=false)
-    save_variables && savevariables(river, params, max_add_discharge, start_datetime, end_datetime, objective, "NonLinear", scenario, results2, solve_time(rivermodel2))
+    save_variables && savevariables(river, params, max_add_discharge, start_datetime, end_datetime, objective, "NonLinear", scenario, results2, solve_time(rivermodel2), save_excel, save_csv)
 
     return status #rivermodel2, params, results2
 end
@@ -246,22 +243,3 @@ function setsolver(model, objective, solver)
         @error "No solver named $solver."
     end
 end
-
-
-for river in rivers 
-    for model_type in ["NonLinear", "Linear"]
-        for capacity_settings in [true, false]
-            if capacity_settings 
-                for add_discharge in [500, 1000, 1500] 
-                    runmodel(river, "2016-01-01T08", "2016-12-31T08", "Profit", model_type, 
-                    "Dagens miljövillkor", save_variables=true, silent=true, add_capacity=capacity_settings, max_add_discharge=add_discharge)
-                end 
-            else 
-                runmodel(river, "2016-01-01T08", "2016-12-31T08", "Profit", model_type, 
-                    "Dagens miljövillkor", save_variables=true, silent=true, add_capacity=capacity_settings, max_add_discharge=0)
-            end 
-        end
-    end 
-end 
-#runmodel(:Skellefteälven, "2016-01-01T08", "2016-01-30T08", "Profit", "Linear", 
-#"Dagens miljövillkor", save_variables=true, silent=true, add_capacity=true, max_add_discharge=500) 
