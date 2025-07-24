@@ -51,11 +51,12 @@ function buildmodel(params, add_capacity, max_add_discharge, start_datetime, end
         Eff_discharge_added = Dict((t, p) => 0.0 for t in date_TIME, p in PPLANT)
         Power_production_added = Dict((t, p) => 0.0 for t in date_TIME, p in PPLANT)
     else 
-        @variable(rivermodel, Added_discharge_capacity[p in PPLANT] >= 0)
-        @variable(rivermodel, Added_discharge_flow[t in date_TIME, p in PPLANT] >= 0)
-        @variable(rivermodel, Eff_discharge_added[t in date_TIME, p in PPLANT] >= 0)
-        @variable(rivermodel, Power_production_added[t in date_TIME, p in PPLANT] >= 0)
-
+        @variables rivermodel begin
+            Added_discharge_capacity[p in PPLANT] >= 0          
+            Added_discharge_flow[t in date_TIME, p in PPLANT] >= 0
+            Eff_discharge_added[t in date_TIME, p in PPLANT] >= 0 
+            Power_production_added[t in date_TIME, p in PPLANT] >= 0
+        end 
         @constraint(rivermodel, sum(Added_discharge_capacity[p] for p in PPLANT) <= max_add_discharge)
         @constraint(rivermodel, [t in date_TIME, p in PPLANT],  Added_discharge_flow[t, p] <= Added_discharge_capacity[p])
     end 
