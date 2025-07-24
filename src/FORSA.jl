@@ -102,7 +102,7 @@ end
 for r in rivers
     include("$DATAFOLDER/$r/plantinfo.jl")
     include("$DATAFOLDER/$r/turbineinfo.jl")
-    #include("$DATAFOLDER/$r/network.jl")
+    include("$DATAFOLDER/$r/network.jl")
     for scenarios in scenarios[r]
         include("$DATAFOLDER/$r/scenarios/$scenarios/env_con.jl")
     end
