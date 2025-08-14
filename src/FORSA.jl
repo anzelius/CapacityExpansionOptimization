@@ -121,9 +121,10 @@ modelversions = Dict(
 # scenario = ["Inga miljövillkor", "Dagens miljövillkor", "X miljövillkor", "Y miljövillkor", "Z miljövillkor"]
 
 function runmodel(river::Symbol, start_datetime::String, end_datetime::String, objective::String, model::String, 
-    scenario::String; recalc::NamedTuple=(;), save_variables=true, silent=true, max_add_discharge=0, save_excel=false, save_csv=false)  
+    scenario::String; recalc::NamedTuple=(;), save_variables=true, silent=true, max_add_discharge=0, save_excel=false, save_csv=false,
+    year_scenario="")   
 
-    add_capacity = max_add_discharge > 0 ? true : false
+    add_capacity = max_add_discharge isa Dict ? true : max_add_discharge > 0 ? true : false
 
     type=modelversions[model].main.type
     power=modelversions[model].main.power
@@ -137,7 +138,23 @@ function runmodel(river::Symbol, start_datetime::String, end_datetime::String, o
 
     @time params = read_inputdata(river, start_datetime, end_datetime, objective, model, scenario; silent)
 
-    @time results = buildmodel(params, add_capacity, max_add_discharge, start_datetime, end_datetime, objective; run1args...)
+    if year_scenario != ""
+        @unpack spot_price = params
+        mean_val = mean(values(spot_price))
+        if year_scenario == "Renewable"
+            scaling_factor = 1.2
+            for k in keys(spot_price)
+                spot_price[k] = mean_val + scaling_factor*(spot_price[k]-mean_val)
+            end
+        elseif year_scenario == "Nuclear"
+            scaling_factor = 0.8 
+            for k in keys(spot_price)
+                spot_price[k] = mean_val + scaling_factor*(spot_price[k]-mean_val)
+            end
+        end 
+    end 
+
+    @time results = buildmodel(params, river, add_capacity, max_add_discharge, start_datetime, end_datetime, objective; run1args...)
 
     rivermodel = results.rivermodel
 
@@ -152,7 +169,7 @@ function runmodel(river::Symbol, start_datetime::String, end_datetime::String, o
     println("\nSolve status: $status")
 
     printbasicresults(params, results; recalcargs..., recalculate=true)
-    save_variables && model == "Linear" && savevariables(river, params, max_add_discharge, start_datetime, end_datetime, objective, "Linear", scenario, results, solve_time(rivermodel), save_excel, save_csv)
+    save_variables && model == "Linear" && savevariables(river, params, max_add_discharge, start_datetime, end_datetime, objective, "Linear", scenario, results, solve_time(rivermodel), save_excel, save_csv, year_scenario)
     # funkar inte.. && (status == MOI.OPTIMAL || status == "LOCALLY_SOLVED")
 
     if type == :LP || isempty(start)
@@ -160,7 +177,7 @@ function runmodel(river::Symbol, start_datetime::String, end_datetime::String, o
     end
 
     println("\n\nBuilding second model (because modifying JuMP models is super slow)...")
-    @time results2 = buildmodel(params, add_capacity, max_add_discharge, start_datetime, end_datetime, objective; run2args...)
+    @time results2 = buildmodel(params, river, add_capacity, max_add_discharge, start_datetime, end_datetime, objective; run2args...)
     rivermodel2 = results2.rivermodel
 
     println("\nSetting variable start values to LP result...")
@@ -180,7 +197,7 @@ function runmodel(river::Symbol, start_datetime::String, end_datetime::String, o
     println("\nSolve status: $status")
 
     printbasicresults(params, results2; run2args..., recalculate=false)
-    save_variables && savevariables(river, params, max_add_discharge, start_datetime, end_datetime, objective, "NonLinear", scenario, results2, solve_time(rivermodel2), save_excel, save_csv)
+    save_variables && savevariables(river, params, max_add_discharge, start_datetime, end_datetime, objective, "NonLinear", scenario, results2, solve_time(rivermodel2), save_excel, save_csv, year_scenario)
 
     return status #rivermodel2, params, results2
 end

@@ -1,6 +1,6 @@
 using StatsBase, XLSX, CSV, DataFrames 
 
-function savevariables(river, params, max_add_discharge, start_datetime, end_datetime, obj, model, scenario, results, solvetime, save_excel, save_csv)
+function savevariables(river, params, max_add_discharge, start_datetime, end_datetime, obj, model, scenario, results, solvetime, save_excel, save_csv, year_scenario)
     println("\nSaving variables to JLD2 archive...")
 
     folder = "$DATAFOLDER/$river/scenarios/$scenario/results"
@@ -29,11 +29,11 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
         #drybed_flow = drybed_flow,
         #utskov_flow = utskov_flow,
         #total_flow = total_flow,
-        added_discharge_capacity = value.(results.Added_discharge_capacity).data, 
+        added_discharge_capacity = max_add_discharge isa Dict ? results.Added_discharge_capacity : value.(results.Added_discharge_capacity).data, 
         added_discharge_flow = value.(results.Added_discharge_flow).data, 
         power_production_added = value.(results.Power_production_added).data, 
         solve_t = solvetime)
-
+    max_add_discharge = max_add_discharge isa Dict ? sum(values(max_add_discharge[river])) : max_add_discharge
     data = (
         PLANT = params.PLANT,
         PPLANT = params.PPLANT,
@@ -51,7 +51,7 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
     )
 
     println("...saving jld2 file")
-    jldsave("$folder/$(start_datetime) to $(end_datetime) $obj $model $scenario $(string(max_add_discharge)).jld2"; vars..., data..., compress=true)
+    jldsave("$folder/Bottlenecks $(start_datetime) to $(end_datetime) $year_scenario $obj $model $scenario $(string(max_add_discharge)).jld2"; vars..., data..., compress=true)
 
     if save_excel
         power_data = value.(results.Power_production).data
@@ -70,7 +70,7 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
 
         prod_df = DataFrame(total_hourly_production = t_h_p, date_TIME = params.date_TIME)
         println("...saving Excel files")
-        XLSX.openxlsx("$folder/Hela älven - $(start_datetime) to $(end_datetime) $obj $model $scenario $(string(max_add_discharge)) - Produktion och intäkt.xlsx", mode="w") do xf
+        XLSX.openxlsx("$folder/Hela älven - $(start_datetime) to $(end_datetime) $year_scenario $obj $model $scenario $(string(max_add_discharge)) - Produktion och intäkt.xlsx", mode="w") do xf
             sheet = xf[1]
             XLSX.rename!(sheet, "Produktion")
 
@@ -98,9 +98,12 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
     if save_csv
         println("...saving CSV file") 
         new_data = DataFrame(plant = [], increased_discharge = [], max_power = [], profit = [], hourly_power=[])
-
         added_discharge_capacity, power_production_added = (Dict() for _ in 1:2)
-        [added_discharge_capacity[p] = vars.added_discharge_capacity[ip] for (ip,p) in enumerate(data.PPLANT)]
+        if vars.added_discharge_capacity isa Dict
+            added_discharge_capacity = vars.added_discharge_capacity
+        else
+            [added_discharge_capacity[p] = vars.added_discharge_capacity[ip] for (ip,p) in enumerate(data.PPLANT)]
+        end 
         [power_production_added[t,p] = vars.power_production_added[it, ip] for (it,t) in enumerate(data.date_TIME), (ip,p) in enumerate(data.PPLANT)]
 
         for p in data.PPLANT
@@ -110,10 +113,10 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
             profit = sum(vars.power_production[t, p, j]*data.spot_price[DateTime(t)] for j in data.TURBINE[p] for t in data.date_TIME) /1e6 +
                     sum(power_production_added[t, p]*data.spot_price[DateTime(t)] for t in data.date_TIME) / 1e6            
             
-            push!(new_data, (plant = String(p), increased_discharge=increased_discharge, max_power = max_power, profit=profit, hourly_power=hourly_power[0]))
+            push!(new_data, (plant = String(p), increased_discharge=increased_discharge, max_power = max_power, profit=profit, hourly_power=hourly_power))
         end 
         
-        CSV.write("$folder/$river $model $max_add_discharge $start_datetime $end_datetime $obj $scenario.csv", new_data)
+        CSV.write("$folder/Bottlenecks $river $max_add_discharge $start_datetime $end_datetime $year_scenario $model $obj $scenario.csv", new_data)
     end
 
     println("Results saved to $folder")
