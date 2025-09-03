@@ -1,7 +1,8 @@
 #!/bin/bash
-# "Dalälven" "Götaälv" "Indalsälven" "Ljungan" "Ljusnan"
-rivers=("Skellefteälven" "Umeälven" "Ångermanälven" "Luleälven")
-params=("2016-01-01T08 2016-12-31T08 """ "2017-01-01T08 2017-12-31T08 """ "2020-01-01T08 2020-12-31T08 """ "2017-01-01T08 2017-12-31T08 Renewable" "2017-01-01T08 2017-12-31T08 Nuclear")
+# 
+rivers=("Skellefteälven")
+params=("2016-01-01T08 2016-01-31T08 """ "2017-01-01T08 2017-01-31T08 Renewable")
+max_add_discharge="500"
 
 for river in "${rivers[@]}"; do
   for param in "${params[@]}"; do
@@ -9,13 +10,7 @@ for river in "${rivers[@]}"; do
 
       echo "Running: $river $start_date $end_date $year_scenario"
 
-      julia src/runner.jl "$river" "$start_date" "$end_date" "$year_scenario"
+      julia src/runner.jl "$river" "$start_date" "$end_date" "$year_scenario" "$max_add_discharge"
   done
 done
-
-
-
-
-# in terminal before running: chmod +x run_all.sh
-# ./run_all.sh 
  

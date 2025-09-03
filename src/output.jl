@@ -29,11 +29,11 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
         #drybed_flow = drybed_flow,
         #utskov_flow = utskov_flow,
         #total_flow = total_flow,
-        added_discharge_capacity = max_add_discharge isa Dict ? results.Added_discharge_capacity : value.(results.Added_discharge_capacity).data, 
-        added_discharge_flow = value.(results.Added_discharge_flow).data, 
-        power_production_added = value.(results.Power_production_added).data, 
+        added_discharge_capacity = max_add_discharge isa Dict || max_add_discharge == 0 ? results.Added_discharge_capacity : value.(results.Added_discharge_capacity).data, 
+        added_discharge_flow = max_add_discharge == 0 ?  results.Added_discharge_capacity : value.(results.Added_discharge_flow).data, 
+        power_production_added = max_add_discharge == 0 ?  results.Power_production_added : value.(results.Power_production_added).data, 
         solve_t = solvetime)
-    max_add_discharge = max_add_discharge isa Dict ? sum(values(max_add_discharge[river])) : max_add_discharge
+
     data = (
         PLANT = params.PLANT,
         PPLANT = params.PPLANT,
@@ -50,8 +50,14 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
         spot_price = params.spot_price,
     )
 
+    pre = max_add_discharge isa Dict ? "DictInput " : ""
+    year_scenario = year_scenario=="" ? "" : "$year_scenario "
+    max_add_discharge = max_add_discharge isa Dict ? sum(values(max_add_discharge[river])) : max_add_discharge
+    file_name = "$pre$river $max_add_discharge $start_datetime $end_datetime $year_scenario$model $obj $scenario"
+
     println("...saving jld2 file")
-    jldsave("$folder/Bottlenecks $(start_datetime) to $(end_datetime) $year_scenario $obj $model $scenario $(string(max_add_discharge)).jld2"; vars..., data..., compress=true)
+    jldsave("$folder/$file_name.jld2"; vars..., data..., compress=true)
+
 
     if save_excel
         power_data = value.(results.Power_production).data
@@ -98,25 +104,38 @@ function savevariables(river, params, max_add_discharge, start_datetime, end_dat
     if save_csv
         println("...saving CSV file") 
         new_data = DataFrame(plant = [], increased_discharge = [], max_power = [], profit = [], hourly_power=[])
-        added_discharge_capacity, power_production_added = (Dict() for _ in 1:2)
+        
+        added_discharge_capacity = Dict()
+        power_production_added = Dict()
+        
         if vars.added_discharge_capacity isa Dict
             added_discharge_capacity = vars.added_discharge_capacity
         else
-            [added_discharge_capacity[p] = vars.added_discharge_capacity[ip] for (ip,p) in enumerate(data.PPLANT)]
-        end 
-        [power_production_added[t,p] = vars.power_production_added[it, ip] for (it,t) in enumerate(data.date_TIME), (ip,p) in enumerate(data.PPLANT)]
+            added_discharge_capacity = Dict(p => vars.added_discharge_capacity[ip] for (ip, p) in enumerate(data.PPLANT))
+        end
 
+        if vars.power_production_added isa Dict
+            power_production_added = vars.power_production_added
+        else
+            power_production_added = Dict(
+                (DateTime(t), p) => vars.power_production_added[it, ip]
+                for (it, t) in enumerate(data.date_TIME), (ip, p) in enumerate(data.PPLANT)
+            )
+        end 
+        
         for p in data.PPLANT
             increased_discharge = added_discharge_capacity[p]
-            hourly_power = [power_production_added[d, p]+sum(vars.power_production[d, p, j] for j in data.TURBINE[p]) for d in data.date_TIME]
+            hourly_power = [power_production_added[DateTime(d), p]+sum(vars.power_production[d, p, j] for j in data.TURBINE[p]) for d in data.date_TIME]
             max_power=maximum(hourly_power)
             profit = sum(vars.power_production[t, p, j]*data.spot_price[DateTime(t)] for j in data.TURBINE[p] for t in data.date_TIME) /1e6 +
-                    sum(power_production_added[t, p]*data.spot_price[DateTime(t)] for t in data.date_TIME) / 1e6            
+                    sum(power_production_added[DateTime(t), p]*data.spot_price[DateTime(t)] for t in data.date_TIME) / 1e6            
             
             push!(new_data, (plant = String(p), increased_discharge=increased_discharge, max_power = max_power, profit=profit, hourly_power=hourly_power))
         end 
+
+
         
-        CSV.write("$folder/Bottlenecks $river $max_add_discharge $start_datetime $end_datetime $year_scenario $model $obj $scenario.csv", new_data)
+        CSV.write("$folder/$file_name.csv", new_data)
     end
 
     println("Results saved to $folder")
