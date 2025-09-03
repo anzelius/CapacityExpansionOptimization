@@ -1,5 +1,7 @@
 __pycache__
-**/results/
+**/results/*
+# But do NOT ignore CSV files inside results/ folders
+!**/results/*.csv
 # **/scenarios/
 **/*egg-info*
 build/
