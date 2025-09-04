@@ -1,0 +1,3 @@
+Optimize on all rivers instead of one at a time. 
+Basically adding key of [river] to all data and variables. 
+Then also config around it.. 
