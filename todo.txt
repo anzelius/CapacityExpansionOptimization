@@ -1,3 +1,21 @@
 Optimize on all rivers instead of one at a time. 
 Basically adding key of [river] to all data and variables. 
 Then also config around it.. 
+
+
+
+No exp 2016 - difference is Exjobb is Linear model, Opt is NonLinear model 
+Exjobb: 15570 MW, 20485MSEK
+Opt: 15767 MW, 20277MSEK
+
+No exp 2020
+Exjobb: 15597 MW, 15851 MSEK  
+Opt: 15771 MW, 15855 MSEK 
+
+Bottlenecks 2016 - difference is Exjobb is Linear model, Opt is NonLinear model + turbines in exjobb is several of varying size with varying effective discharge, turbines in opt is one large with constant effective discharge 
+Exjobb: 16908 MW, 20979 MSEK
+Opt: 17177 MW, 20761 MSEK
+
+Bottlenecks 2020
+Exjobb: 16933 MW, 16607 MSEK
+Opt: 17180 MW, 16645 MSEK 
