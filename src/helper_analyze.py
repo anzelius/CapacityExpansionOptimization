@@ -1,9 +1,10 @@
 import pandas as pd 
 
 rivers = ["Dalälven", "Götaälv", "Indalsälven", "Ljungan", "Ljusnan", "Luleälven", "Skellefteälven", "Umeälven", "Ångermanälven"]
-def read_results_from_csv():
-    increased_discharge = [1408, 865, 1344, 144, 367, 2581, 270, 371, 496] 
+increased_discharge = [1408, 865, 1344, 144, 367, 2581, 270, 371, 496] 
+scenarios = ["2016", "2017", "2020", "nuclear", "renewable"]
 
+def read_results_from_csv():
     results_optimization = {}
     results_bottlenecks = {}
     results_no_expansion = {}
@@ -63,3 +64,54 @@ def check():
     print(f"Profit: {tot_profit}")
     print(f"Capacity: {tot_capacity}")
 
+
+
+tot_2016 = 0
+tot_2020 = 0
+for river, discharge in zip(rivers, increased_discharge):
+    base_path = f"{river}/scenarios/Dagens miljövillkor/results"
+
+    no_2016 = pd.read_csv(f"{base_path}/DictInput {river} {discharge} 2016-01-01T08 2016-12-31T08 Linear Profit Dagens miljövillkor.csv")
+    no_2020 = pd.read_csv(f"{base_path}/DictInput {river} {discharge} 2020-01-01T08 2020-12-31T08 Linear Profit Dagens miljövillkor.csv")
+    tot_2016 += sum(no_2016["profit"])
+    tot_2020 += sum(no_2020["profit"])
+print(tot_2016)
+print(tot_2020)
+
+
+""" 
+if __name__ == '__main__':
+    res = "max_power"
+    results_optimization, results_bottlenecks, results_no_expansion = read_results_from_csv()
+
+    opt_tot_increase = 0
+    btl_tot_increase = 0
+    no_exp_tot = 0 
+    for river, discharge in zip(rivers, increased_discharge):
+        opt_scenarios = 0
+        btl_scenarios = 0
+        no_exp_scenarios = 0
+        for scenario in scenarios:
+            opt_scenarios += sum(results_optimization[(scenario, river)][res]) - sum(results_no_expansion[(scenario, river)][res])
+            btl_scenarios += sum(results_bottlenecks[(scenario, river)][res]) - sum(results_no_expansion[(scenario, river)][res])
+            no_exp_scenarios += sum(results_no_expansion[(scenario, river)][res])
+        # genomsnittlig ökning per år för varje älv addera 
+        opt_tot_increase += opt_scenarios / len(scenarios)
+        btl_tot_increase += btl_scenarios / len(scenarios)
+        no_exp_tot += no_exp_scenarios / len(scenarios)
+    # total genomsnittlig procentuell ökning. (Genomsnittlig ökning per år för alla älvar) / (genomsnittlig operation per år för alla älvar)
+    print(f"Optimization : {opt_tot_increase /no_exp_tot}")
+    print(f"Bottlenecks : {btl_tot_increase /no_exp_tot}")
+
+"""
+
+""" 
+results_optimization, results_bottlenecks, results_no_expansion = read_results_from_csv()
+
+
+for river, discharge in zip(rivers, increased_discharge):
+    no_exp_scenarios = 0
+    for scenario in scenarios:
+        no_exp_scenarios += sum(results_no_expansion[(scenario, river)]["max_power"])
+    print(f"{river} : {no_exp_scenarios / len(scenarios)}")
+"""

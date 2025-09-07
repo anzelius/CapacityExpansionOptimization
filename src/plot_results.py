@@ -50,7 +50,10 @@ def get_df(res):
         "Run": [],
         "Value": []
     }
-
+    opt_increases = 0
+    btl_increases = 0
+    btl_no_exp = 0 
+    opt_no_exp = 0
     for year in years:
         for river in rivers:
             for run in runs:
@@ -61,6 +64,8 @@ def get_df(res):
                     increase = sum(results_bottlenecks[(year, river)][res])-sum(results_no_expansion[(year, river)][res])
                     increase_percent = (increase / sum(results_no_expansion[(year, river)][res])) * 100
                     data["Value"].append(increase_percent)
+                    btl_increases = increase
+                    btl_no_exp = sum(results_no_expansion[(year, river)][res])
                 elif run =="optimization":
                     data["Year"].append(year)
                     data["River"].append(river)
@@ -68,9 +73,13 @@ def get_df(res):
                     increase = sum(results_optimization[(year, river)][res])-sum(results_no_expansion[(year, river)][res])
                     increase_percent = (increase / sum(results_no_expansion[(year, river)][res])) * 100
                     data["Value"].append(increase_percent)
+                    opt_increases += increase
+                    opt_no_exp = sum(results_no_expansion[(year, river)][res])
                 else:
                     print("ERRROR")
     df = pd.DataFrame(data)
+    print(opt_increases / opt_no_exp )
+    print(btl_increases / btl_no_exp )
     return df 
 
 
@@ -98,7 +107,7 @@ def plot_main_result(res):  # res = {"profit", "max_power"}
             x + i*width - width/2,
             subset["mean"],
             width,
-            #yerr=subset["std"],
+            yerr=subset["std"],
             capsize=5,
             label=run.capitalize(),
             color=colors[run],
@@ -111,6 +120,7 @@ def plot_main_result(res):  # res = {"profit", "max_power"}
     ax.set_title(f"Increased {title} for Investigated Rivers")
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=45)
+    ax.legend()
 
     ax.yaxis.grid(True, linestyle=":", color="lightgrey", linewidth=1)
     ax.xaxis.grid(False)
@@ -120,4 +130,4 @@ def plot_main_result(res):  # res = {"profit", "max_power"}
     plt.show()
 
 
-plot_var("max_power") 
+plot_var("max_power")

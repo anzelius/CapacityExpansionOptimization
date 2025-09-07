@@ -67,9 +67,9 @@ def revenue_diff_rivers():
 
 def expansions_rivers(river, discharge):
     base_path = f"{river}/scenarios/Dagens miljövillkor/results"
-    file_name_2016 = f"{river} {discharge} 2016-01-01T08 2016-12-31T08  NonLinear Profit Dagens miljövillkor.csv"
-    file_name_2017 = f"{river} {discharge} 2017-01-01T08 2017-12-31T08  NonLinear Profit Dagens miljövillkor.csv"
-    file_name_2020 = f"{river} {discharge} 2020-01-01T08 2020-12-31T08  NonLinear Profit Dagens miljövillkor.csv"
+    file_name_2016 = f"{river} {discharge} 2016-01-01T08 2016-12-31T08 NonLinear Profit Dagens miljövillkor.csv"
+    file_name_2017 = f"{river} {discharge} 2017-01-01T08 2017-12-31T08 NonLinear Profit Dagens miljövillkor.csv"
+    file_name_2020 = f"{river} {discharge} 2020-01-01T08 2020-12-31T08 NonLinear Profit Dagens miljövillkor.csv"
     file_name_nuclear = f"{river} {discharge} 2017-01-01T08 2017-12-31T08 Nuclear NonLinear Profit Dagens miljövillkor.csv"
     file_name_renewable = f"{river} {discharge} 2017-01-01T08 2017-12-31T08 Renewable NonLinear Profit Dagens miljövillkor.csv"
 
@@ -78,24 +78,30 @@ def expansions_rivers(river, discharge):
     data_2020 = pd.read_csv(f"{base_path}/{file_name_2020}")
     data_nuclear = pd.read_csv(f"{base_path}/{file_name_nuclear}")
     data_renewable = pd.read_csv(f"{base_path}/{file_name_renewable}")
-    data_bottlenecks = pd.read_csv(f"{river} Bottlenecks - plants.csv")
+    #data_bottlenecks = pd.read_csv(f"{river} Bottlenecks - plants.csv")
 
-    discharge_label = 'increased_discharge'
+    no_expansion_2016 = pd.read_csv(f"{base_path}/No expansions {river} 0 2016-01-01T08 2016-12-31T08  NonLinear Profit Dagens miljövillkor.csv")
+    no_expansion_2017 = pd.read_csv(f"{base_path}/No expansions {river} 0 2017-01-01T08 2017-12-31T08  NonLinear Profit Dagens miljövillkor.csv")
+    no_expansion_2020 = pd.read_csv(f"{base_path}/No expansions {river} 0 2020-01-01T08 2020-12-31T08  NonLinear Profit Dagens miljövillkor.csv")
+    no_expansion_nuclear = pd.read_csv(f"{base_path}/No expansions {river} 0 2017-01-01T08 2017-12-31T08 Nuclear NonLinear Profit Dagens miljövillkor.csv")
+    no_expansion_renewable = pd.read_csv(f"{base_path}/No expansions {river} 0 2017-01-01T08 2017-12-31T08 Renewable NonLinear Profit Dagens miljövillkor.csv")
 
-    new_data_bottlenecks = []
-    for p in data_2016['plant'].values:
-        if p in data_bottlenecks['plant'].values:
-            new_data_bottlenecks.append(data_bottlenecks.loc[data_bottlenecks['plant'] == p,'increased_discharge'].iloc[0])
-        else:
-            new_data_bottlenecks.append(0)
+    discharge_label = 'max_power'
+    
+    #new_data_bottlenecks = []
+    #for p in data_2016['plant'].values:
+    #    if p in data_bottlenecks['plant'].values:
+    #        new_data_bottlenecks.append(data_bottlenecks.loc[data_bottlenecks['plant'] == p,'increased_discharge'].iloc[0])
+    #    else:
+    #        new_data_bottlenecks.append(0)
     
     discharges = [
-        data_2016[discharge_label],
-        data_2017[discharge_label],
-        data_2020[discharge_label],
-        data_nuclear[discharge_label],
-        data_renewable[discharge_label],
-        pd.Series(new_data_bottlenecks) 
+        data_2016[discharge_label] - no_expansion_2016[discharge_label],
+        data_2017[discharge_label] - no_expansion_2017[discharge_label],
+        data_2020[discharge_label] - no_expansion_2020[discharge_label],
+        data_nuclear[discharge_label] - no_expansion_nuclear[discharge_label],
+        data_renewable[discharge_label] - no_expansion_renewable[discharge_label],
+        #pd.Series(new_data_bottlenecks) 
     ]
 
     width = 0.2
@@ -108,13 +114,13 @@ def expansions_rivers(river, discharge):
     bars3 = ax.bar(x - 0.5*width, discharges[2], width, label='2020')
     bars4 = ax.bar(x + 0.5*width, discharges[3], width, label=f'Nuclear')
     bars5 = ax.bar(x + 1.5*width, discharges[4], width, label=f'Renewable')
-    bars6 = ax.bar(x + 2.5*width, discharges[5], width, label=f'Bottlenecks')
+   # bars6 = ax.bar(x + 2.5*width, discharges[5], width, label=f'Bottlenecks')
 
     plt.legend()
     plt.title(f"{river} plant-wise expansions")
     ax.set_xticks(x)
     ax.set_xticklabels(data_2016['plant'].values, rotation=90)
-    plt.ylabel("Increased discharge")
+    plt.ylabel("Increased capacity")
     plt.tight_layout()
     plt.show()
 
@@ -164,7 +170,7 @@ def revenue_plants():
         #append average profit of all plants in each river 
         river_averages_opt.append(sum(avg_opt))
         river_averages_btl.append(sum(avg_btl)) 
-        """ 
+        
         width = 0.2
         x = np.arange(len(opt_2016['plant'].values)) 
 
@@ -173,13 +179,13 @@ def revenue_plants():
         bars2 = ax.bar(x + width/2, avg_btl, width, label=f'Bottlenecks')
 
         plt.legend()
-        plt.title(f"{river} Average profit")
+        plt.title(f"{river} Average increased revenue")
         ax.set_xticks(x)
         ax.set_xticklabels(opt_2016['plant'].values, rotation=90)
-        plt.ylabel("Average profit")
+        plt.ylabel("Average increased revenue")
         plt.tight_layout()
         plt.show()
-        """
+        
     avg_increased_revenue_diff = (np.array(river_averages_opt) - np.array(river_averages_btl)) 
     avg_increased_revenue_diff_per_increased_discharge = avg_increased_revenue_diff / np.array(increased_discharge)
 
@@ -478,4 +484,6 @@ def revenue_increase_percentage_per_year():
 
     print(f"Average both: {(sum(opt_river_variances) + sum(btl_river_variances)) / (len(opt_river_variances) + len(btl_river_variances))}")
 
-revenue_increase_percentage_per_year()
+#revenue_increase_percentage_per_year()
+#expansions_rivers("Skellefteälven", 935)
+revenue_plants()
