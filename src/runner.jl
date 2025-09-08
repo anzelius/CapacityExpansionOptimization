@@ -1,4 +1,4 @@
-include("FORSA.jl") 
+include("model/FORSA.jl") 
 
 river         = Symbol(ARGS[1])
 start_date    = ARGS[2]
@@ -10,7 +10,7 @@ max_add_discharge = ARGS[5]
 # max_add_discharge : {Dict(Plant : Val), "bottlenecks", "int"}
 
 if max_add_discharge == "bottlenecks"
-    include("bottlenecks.jl")
+    include("model/bottlenecks.jl")
     connections, river_bottlenecks = create_connection_graph()
     max_add_discharge = get_river_bottlenecks(connections, river_bottlenecks)
 end 
