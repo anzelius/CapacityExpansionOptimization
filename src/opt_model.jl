@@ -1,4 +1,4 @@
-function buildmodel(params, add_capacity, max_add_discharge, start_datetime, end_datetime, objective; type, power, e)
+function buildmodel(params, river, add_capacity, max_add_discharge, start_datetime, end_datetime, objective; type, power, e)
     println("\nBuilding model...")
     println("Start date & time = ", start_datetime)
     println("End date & time = ", end_datetime)
@@ -52,13 +52,26 @@ function buildmodel(params, add_capacity, max_add_discharge, start_datetime, end
         Power_production_added = Dict((t, p) => 0.0 for t in date_TIME, p in PPLANT)
     else 
         @variables rivermodel begin
-            Added_discharge_capacity[p in PPLANT] >= 0          
             Added_discharge_flow[t in date_TIME, p in PPLANT] >= 0
             Eff_discharge_added[t in date_TIME, p in PPLANT] >= 0 
             Power_production_added[t in date_TIME, p in PPLANT] >= 0
         end 
-        @constraint(rivermodel, sum(Added_discharge_capacity[p] for p in PPLANT) <= max_add_discharge)
-        @constraint(rivermodel, [t in date_TIME, p in PPLANT],  Added_discharge_flow[t, p] <= Added_discharge_capacity[p])
+
+        #= 
+        `max_add_discharge` can be either a dictionary or an integer:  
+        - If `dict` (`{plant: added_discharge}`), defines discharge increase per plant.  
+        - If `int`, sets the total allowable discharge increase across all plants, 
+        with the model determining its distribution.
+        =#
+        if max_add_discharge isa Dict
+            cap_limits = Dict(p => get(get(max_add_discharge, river, Dict()), p, 0) for p in PPLANT)
+            Added_discharge_capacity = cap_limits 
+            @constraint(rivermodel, [t in date_TIME, p in PPLANT], Added_discharge_flow[t, p] <= cap_limits[p])
+        else
+            @variable(rivermodel, Added_discharge_capacity[p in PPLANT] >= 0)
+            @constraint(rivermodel, sum(Added_discharge_capacity[p] for p in PPLANT) <= max_add_discharge)
+            @constraint(rivermodel, [t in date_TIME, p in PPLANT],  Added_discharge_flow[t, p] <= Added_discharge_capacity[p])
+        end 
     end 
 
     @constraints rivermodel begin

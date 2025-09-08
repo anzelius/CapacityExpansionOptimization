@@ -1,5 +1,3 @@
-include("FORSA.jl")
-
 mutable struct Node 
     name::Symbol
     discharge::Int64 

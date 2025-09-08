@@ -86,9 +86,9 @@ function create_csv2(path, filename)
 end
 
 
-path_ = "Skellefteälven/scenarios/Dagens miljövillkor/results"
-filename_ = "2016-01-01T08 to 2016-01-31T08 Profit Linear Dagens miljövillkor 100.jld2"
-create_csv2(path_, filename_)
+#path_ = "Skellefteälven/scenarios/Dagens miljövillkor/results"
+#filename_ = "2016-01-01T08 to 2016-01-31T08 Profit Linear Dagens miljövillkor 100.jld2"
+#create_csv2(path_, filename_)
 #=
 for river in ["Ångermanälven", "Luleälven", "Skellefteälven", "Umeälven"]
     for model in ["Linear", "NonLinear"]
